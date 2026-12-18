@@ -42,13 +42,23 @@ docker_manifests:
     image_templates:
       - "ghcr.io/cybozu-go/{{.ProjectName}}:{{ .Version }}-amd64"
       - "ghcr.io/cybozu-go/{{.ProjectName}}:{{ .Version }}-arm64"
+# Every pushed image and manifest list is signed with cosign, keyless, by the identity of the release
+# workflow (https://github.com/cybozu-go/tenet/.github/workflows/release.yml@refs/heads/main).
+docker_signs:
+  - cmd: cosign
+    artifacts: all
+    args: ["sign", "--yes", "${artifact}@${digest}"]
+    output: true
 checksum:
   name_template: 'checksums.txt'
 snapshot:
   version_template: "{{ .Tag }}-next"
+# The version comes from TAG (GORELEASER_CURRENT_TAG in .github/workflows/release.yml), not from a git tag.
+# The GitHub release creates the vX.Y.Z tag on the commit that was built, and the release notes point to
+# CHANGELOG.md, because a changelog from git log would need the git tags.
 changelog:
-  sort: asc
-  filters:
-    exclude:
-      - '^docs:'
-      - '^test:'
+  disable: true
+release:
+  target_commitish: "{{ .FullCommit }}"
+  header: |
+    See [CHANGELOG.md](https://github.com/cybozu-go/tenet/blob/v{{ .Version }}/CHANGELOG.md) for details.

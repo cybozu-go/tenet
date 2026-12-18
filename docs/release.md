@@ -30,10 +30,20 @@ It should look like:
 
 ## Bump version
 
-Releases are made by GitHub Actions when a change to [TAG](/TAG) is merged into the `main` branch.
+Releases are made by GitHub Actions when a change to [TAG](/TAG) (the app version) or to
+[charts/tenet/Chart.yaml](/charts/tenet/Chart.yaml) (the Helm chart version) is merged into the `main` branch.
+The app and the chart can be released alone or together in one pull request.
 
-The version comes only from this file. The `vX.Y.Z` git tag is created by the release for reference and is
-not used to decide anything, so do not push it by hand.
+| To release | Change |
+|---|---|
+| the app only | `TAG` |
+| the chart only | `version` in `Chart.yaml` |
+| both | `TAG` and `version` in `Chart.yaml` |
+
+The chart is always released with the app version in `TAG` as its `appVersion`; `Chart.yaml` has no `appVersion`.
+
+The versions come only from these files. Git tags (`vX.Y.Z`, `chart-vX.Y.Z`) are created by the release for
+reference and are not used to decide anything, so do not push them by hand.
 
 1. Determine a new version number. Then set `VERSION` variable.
 
@@ -58,31 +68,41 @@ not used to decide anything, so do not push it by hand.
     $ echo $VERSION > TAG
     ```
 
-5. Commit the change and push it.
+5. To release the chart too, increment `version` in `charts/tenet/Chart.yaml`.
+6. Commit the change and push it.
 
     ```console
     $ git commit -a -m "Bump version to $VERSION"
     $ gh pr create --fill --assignee @me
     ```
 
-6. Merge this branch.
+7. Merge this branch.
 
-When the change reaches `main`, [release.yml](/.github/workflows/release.yml) builds and pushes the
-container images, signs every pushed image digest with [cosign][] (keyless), and creates a GitHub release,
-which creates the `vX.Y.Z` tag on the merge commit.
+When the change reaches `main`:
 
-The workflow first checks with [hack/release-check](/hack/release-check/main.go) whether
-`ghcr.io/cybozu-go/tenet:<TAG>` is already published, and releases only if it is not, so a published image
-tag is never pushed again. If the check cannot tell, the workflow fails.
+- a change to `TAG` runs [release.yml](/.github/workflows/release.yml): it builds and pushes the container
+  images, signs every pushed image digest with [cosign][] (keyless), and creates a GitHub release, which
+  creates the `vX.Y.Z` tag on the merge commit;
+- a change to `Chart.yaml` runs [release-chart.yml](/.github/workflows/release-chart.yml): it waits for the
+  image of `TAG` (released by `release.yml` when both are bumped together), then pushes the chart, signs it
+  with cosign, and creates the `chart-vX.Y.Z` tag.
+
+Each workflow first checks with [hack/release-check](/hack/release-check/main.go) whether its version is
+already published on ghcr.io, and releases only if it is not, so a published image tag or chart version is
+never pushed again; a change to `Chart.yaml` without a new `version` releases nothing. If the check cannot
+tell, the workflow fails.
 
 If the release job fails, "Re-run failed jobs" runs it again with the earlier check, so it pushes the same
 version again. "Re-run all jobs" checks again and skips a version that was already pushed.
 
-You can check the signature of an image with:
+You can check the signature of an image or a chart with:
 
 ```console
 $ cosign verify ghcr.io/cybozu-go/tenet:$VERSION \
     --certificate-identity https://github.com/cybozu-go/tenet/.github/workflows/release.yml@refs/heads/main \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+$ cosign verify ghcr.io/cybozu-go/charts/tenet:$CHART_VERSION \
+    --certificate-identity https://github.com/cybozu-go/tenet/.github/workflows/release-chart.yml@refs/heads/main \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

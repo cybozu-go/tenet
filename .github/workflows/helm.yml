@@ -9,6 +9,9 @@ permissions:
 jobs:
   lint-test:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,6 +36,7 @@ jobs:
           node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
           version: v0.33.0
       - name: Apply cert-manager
+        if: steps.list-changed.outputs.changed == 'true'
         run: |
           CERT_MANAGER_VERSION=$(grep '^CERT_MANAGER_VERSION' Makefile.versions | awk '{print $3}')
           CERT_MANAGER_CHECKSUM=$(grep '^CERT_MANAGER_CHECKSUM' Makefile.versions | awk '{print $3}')
@@ -40,5 +44,24 @@ jobs:
           echo "${CERT_MANAGER_CHECKSUM}  cert-manager.yaml" | sha256sum -c -
           kubectl apply -f cert-manager.yaml
           kubectl -n cert-manager wait --for=condition=available --timeout=180s --all deployments
+      # Install the chart with the image built from this pull request (charts/tenet/ci/dev-values.yaml).
+      # The chart in the repository has no appVersion; it is released with the version in TAG.
+      - name: Setup go
+        if: steps.list-changed.outputs.changed == 'true'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: flatt-security/setup-takumi-guard-golang@02545d3425218766aac4dca114dcc3f6eaa0df4a # v1.3.0
+        if: steps.list-changed.outputs.changed == 'true'
+        with:
+          bot-id: ${{ vars.TAKUMI_GUARD_BOT_ID }}
+      - name: Build and load the image
+        if: steps.list-changed.outputs.changed == 'true'
+        run: |
+          CGO_ENABLED=0 go build -o tenet ./cmd/tenet-controller
+          docker build -t tenet:dev .
+          kind load docker-image tenet:dev --name chart-testing
       - name: Run chart-testing (install)
+        if: steps.list-changed.outputs.changed == 'true'
+        # Uses charts/tenet/ci/dev-values.yaml.
         run: ct install --config ct.yaml

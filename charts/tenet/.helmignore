@@ -21,3 +21,5 @@
 .idea/
 *.tmproj
 .vscode/
+# Values for chart-testing only
+ci/

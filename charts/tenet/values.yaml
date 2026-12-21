@@ -3,7 +3,7 @@ image:
   repository: ghcr.io/cybozu-go/tenet
 
   # image.tag -- Tenet image tag to use.
-  # @default -- `{{ .Chart.AppVersion }}`
+  # @default -- `{{ .Chart.AppVersion }}` (the app version the chart was released with; required when installing from the repository)
   tag:  # 0.1.0
 
   # image.pullPolicy -- Tenet image pullPolicy.

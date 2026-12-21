@@ -4,6 +4,7 @@ name: release
 #
 # The images are signed with cosign (keyless), and their signatures are verified against this workflow on
 # refs/heads/main, so do not add other triggers (tags, workflow_dispatch) to it.
+# The Helm chart is released separately by release-chart.yml.
 on:
   push:
     branches:

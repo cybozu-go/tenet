@@ -30,6 +30,11 @@ It should look like:
 
 ## Bump version
 
+Releases are made by GitHub Actions when a change to [TAG](/TAG) is merged into the `main` branch.
+
+The version comes only from this file. The `vX.Y.Z` git tag is created by the release for reference and is
+not used to decide anything, so do not push it by hand.
+
 1. Determine a new version number. Then set `VERSION` variable.
 
     ```console
@@ -47,33 +52,40 @@ It should look like:
    ```
 
 3. Edit `CHANGELOG.md` for the new version ([example_changelog][]).
-4. Commit the change and push it.
+4. Write the new version to `TAG`.
+
+    ```console
+    $ echo $VERSION > TAG
+    ```
+
+5. Commit the change and push it.
 
     ```console
     $ git commit -a -m "Bump version to $VERSION"
     $ gh pr create --fill --assignee @me
     ```
 
-5. Merge this branch.
-6. Add a git tag to the main HEAD, then push it.
+6. Merge this branch.
 
-    ```console
-    # Set VERSION again.
-    $ VERSION=x.y.z
-    $ echo $VERSION
+When the change reaches `main`, [release.yml](/.github/workflows/release.yml) builds and pushes the
+container images, signs every pushed image digest with [cosign][] (keyless), and creates a GitHub release,
+which creates the `vX.Y.Z` tag on the merge commit.
 
-    $ git checkout main
-    $ git pull
-    $ git tag -a -m "Release v$VERSION" "v$VERSION"
+The workflow first checks with [hack/release-check](/hack/release-check/main.go) whether
+`ghcr.io/cybozu-go/tenet:<TAG>` is already published, and releases only if it is not, so a published image
+tag is never pushed again. If the check cannot tell, the workflow fails.
 
-    # Make sure the release tag exists.
-    $ git tag -ln | grep $VERSION
+If the release job fails, "Re-run failed jobs" runs it again with the earlier check, so it pushes the same
+version again. "Re-run all jobs" checks again and skips a version that was already pushed.
 
-    $ git push origin "v$VERSION"
-    ```
+You can check the signature of an image with:
 
-GitHub actions will build and push artifacts such as container images and
-create a new GitHub release.
+```console
+$ cosign verify ghcr.io/cybozu-go/tenet:$VERSION \
+    --certificate-identity https://github.com/cybozu-go/tenet/.github/workflows/release.yml@refs/heads/main \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
 [semver]: https://semver.org/spec/v2.0.0.html
 [example_changelog]: https://github.com/cybozu-go/etcdpasswd/commit/77d95384ac6c97e7f48281eaf23cb94f68867f79
+[cosign]: https://docs.sigstore.dev/cosign/signing/overview/

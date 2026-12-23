@@ -26,6 +26,7 @@ env:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.check.outputs.version }}
       release: ${{ steps.check.outputs.release }}
@@ -43,12 +44,14 @@ jobs:
         id: check
         # release=false if the chart version is already published: a published tag is never pushed again.
         run: go run ./hack/release-check "${CHART}" "$(yq .version charts/tenet/Chart.yaml)" >> "${GITHUB_OUTPUT}"
-  release:
+  chart:
     needs: check
     if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-24.04
+    # Waits up to 30 minutes for the image.
+    timeout-minutes: 45
     permissions:
-      contents: write # for the chart-v tag
+      contents: read
       packages: write
       id-token: write
     env:
@@ -56,6 +59,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Wait for the image of TAG
         # When TAG is bumped in the same change, release.yml is still publishing the image.
         run: |
@@ -99,6 +104,19 @@ jobs:
           cosign verify "${CHART}@${DIGEST}" \
             --certificate-identity "${CERTIFICATE_IDENTITY}" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+  tag:
+    # The only job that can write to the repository; it builds nothing.
+    needs: [check, chart]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      CHART_VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Checkout
+        # Keeps the credentials to push the tag.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tag the chart release
         # For reference only; nothing reads this tag.
         run: |

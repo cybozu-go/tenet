@@ -92,8 +92,13 @@ already published on ghcr.io, and releases only if it is not, so a published ima
 never pushed again; a change to `Chart.yaml` without a new `version` releases nothing. If the check cannot
 tell, the workflow fails.
 
-If the release job fails, "Re-run failed jobs" runs it again with the earlier check, so it pushes the same
-version again. "Re-run all jobs" checks again and skips a version that was already pushed.
+In both workflows, the job that pushes and signs cannot write to the repository: the GitHub release and the
+`chart-vX.Y.Z` tag are created by a separate job after it.
+
+If a job fails, use "Re-run failed jobs". It runs the failed jobs again with the earlier check: a failed push
+pushes the same version again, and a failed GitHub release or tag is created again for what was already
+pushed. "Re-run all jobs" checks again and skips a version that was already pushed, including its GitHub
+release or tag.
 
 You can check the signature of an image or a chart with:
 

@@ -100,7 +100,8 @@ pushes the same version again, and a failed GitHub release or tag is created aga
 pushed. "Re-run all jobs" checks again and skips a version that was already pushed, including its GitHub
 release or tag.
 
-You can check the signature of an image or a chart with:
+You can check the signature of an image or a chart with cosign v3 or later, without logging in.
+cosign v2 does not find signatures made by cosign v3, which the release workflow uses:
 
 ```console
 $ cosign verify ghcr.io/cybozu-go/tenet:$VERSION \

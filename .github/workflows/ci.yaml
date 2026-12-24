@@ -114,7 +114,7 @@ jobs:
           bot-id: ${{ vars.TAKUMI_GUARD_BOT_ID }}
       - name: Setup tag for goreleaser
         run: |
-          echo "GORELEASER_CURRENT_TAG=$(git describe --tags --abbrev=0 --match "v*" || echo v0.0.0)" >> $GITHUB_ENV
+          echo "GORELEASER_CURRENT_TAG=v$(cat TAG)" >> $GITHUB_ENV
       - name: GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

@@ -1,12 +1,16 @@
 # Tenet Helm Chart
 
-## How to use Tenet Helm repository
+## How to get the chart
 
-You need to add this repository to your Helm repositories:
+The chart is published to `oci://ghcr.io/cybozu-go/charts/tenet`.
+The Helm repository at `https://cybozu-go.github.io/tenet/` is no longer updated; its last chart is 0.13.1.
+
+Each chart is signed with cosign (keyless) by its release workflow, which you can check with:
 
 ```console
-helm repo add tenet https://cybozu-go.github.io/tenet/
-helm repo update
+$ cosign verify ghcr.io/cybozu-go/charts/tenet:<version> \
+    --certificate-identity https://github.com/cybozu-go/tenet/.github/workflows/release-chart.yml@refs/heads/main \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 ## Quick start
@@ -26,7 +30,7 @@ $ curl -fsL https://github.com/jetstack/cert-manager/releases/latest/download/ce
 To install the chart with the release name `tenet` using a dedicated namespace(recommended):
 
 ```console
-$ helm install --create-namespace --namespace tenet tenet tenet/tenet
+$ helm install --create-namespace --namespace tenet tenet oci://ghcr.io/cybozu-go/charts/tenet --version <version>
 ```
 
 Specify parameters using `--set key=value[,key=value]` argument to `helm install`.
@@ -34,7 +38,7 @@ Specify parameters using `--set key=value[,key=value]` argument to `helm install
 Alternatively a YAML file that specifies the values for the parameters can be provided like this:
 
 ```console
-$ helm install --create-namespace --namespace tenet tenet -f values.yaml tenet/tenet
+$ helm install --create-namespace --namespace tenet tenet -f values.yaml oci://ghcr.io/cybozu-go/charts/tenet --version <version>
 ```
 
 ## Values
@@ -54,7 +58,7 @@ $ helm install --create-namespace --namespace tenet tenet -f values.yaml tenet/t
 You can use the `helm template` command to render manifests.
 
 ```console
-$ helm template --namespace tenet tenet tenet/tenet
+$ helm template --namespace tenet tenet oci://ghcr.io/cybozu-go/charts/tenet --version <version>
 ```
 
 ## Upgrade CRDs
@@ -66,11 +70,14 @@ https://helm.sh/docs/chart_best_practices/custom_resource_definitions/#install-a
 
 ## Release Chart
 
-Tenet Helm Chart will be released independently.
-This will prevent the Tenet version from going up just by modifying the Helm Chart.
+Tenet Helm Chart is versioned independently of Tenet, so that a change to the chart alone does not
+need a new Tenet version.
 
 You must change the version of `Chart.yaml` when making changes to the Helm Chart.
-
-Pushing a tag like `chart-v<chart version>` will cause GitHub Actions to release chart.
 Chart versions are expected to follow [Semantic Versioning](https://semver.org/).
-If the chart version in the tag does not match the version listed in `Chart.yaml`, the release will fail.
+
+The chart is pushed to `oci://ghcr.io/cybozu-go/charts/tenet` by GitHub Actions
+([release-chart.yml](/.github/workflows/release-chart.yml)) when a change to `Chart.yaml` is merged into
+`main`, alone or together with a Tenet release. `Chart.yaml` has no `appVersion`: the chart is released with the
+Tenet version in `TAG`, so set `image.tag` when installing the chart from this directory.
+See [docs/release.md](/docs/release.md) for details.

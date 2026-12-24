@@ -100,6 +100,10 @@ pushes the same version again, and a failed GitHub release or tag is created aga
 pushed. "Re-run all jobs" checks again and skips a version that was already pushed, including its GitHub
 release or tag.
 
+Do not push the `vX.Y.Z` tag by hand. If it already exists at another commit, the GitHub release fails
+after the images are pushed. Delete the tag and use "Re-run failed jobs" within a day, while the archives
+uploaded by the `image` job are kept.
+
 You can check the signature of an image or a chart with cosign v3 or later, without logging in.
 cosign v2 does not find signatures made by cosign v3, which the release workflow uses:
 
